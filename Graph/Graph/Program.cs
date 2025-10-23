@@ -74,6 +74,12 @@ while (!exit)
         case 20:
             CompareColoringAlgorithms(graph);
             break;
+        case 21:
+            RunPrim(graph);
+            break;
+        case 22:
+            RunKruskal(graph);
+            break;
         case 99:
             graph = null;
             break;
@@ -117,6 +123,8 @@ static void PrintMenu(Graph? programGraph)
     Console.WriteLine("18 - Executar coloração DSATUR");
     Console.WriteLine("19 - Executar coloração simples (sem critério de ordem)");
     Console.WriteLine("20 - Comparar algoritmos de coloração");
+    Console.WriteLine("21 - Árvore Geradora Mínima (Prim)");
+    Console.WriteLine("22 - Árvore Geradora Mínima (Kruskal)");
     Console.WriteLine("99 - Remover grafo atual");
     Console.WriteLine("0 - Sair");
     Console.Write("\nEscolha uma opção: ");
@@ -760,4 +768,26 @@ static void BreadthFirstSearch(Graph graph)
 
     Console.WriteLine("\nExecutando busca em largura...");
     graph.BreadthFirstSearch(origin);
+}
+
+static void RunPrim(Graph? graph)
+{
+    if (graph == null)
+    {
+        Console.WriteLine("Erro: Nenhum grafo foi criado. Crie um grafo primeiro.");
+        return;
+    }
+    Console.WriteLine("\nExecutando Prim para Árvore Geradora Mínima...");
+    graph.PrimMST();
+}
+
+static void RunKruskal(Graph? graph)
+{
+    if (graph == null)
+    {
+        Console.WriteLine("Erro: Nenhum grafo foi criado. Crie um grafo primeiro.");
+        return;
+    }
+    Console.WriteLine("\nExecutando Kruskal para Árvore Geradora Mínima...");
+    graph.KruskalMST();
 }

@@ -1004,4 +1004,197 @@ public sealed class Graph(bool isDirected, bool isWeighted, GraphType graphType)
         stopwatch.Stop();
         return stopwatch.ElapsedMilliseconds;
     }
+
+    // Arvore Geradora Minima
+    // Prim
+    public List<Edge> PrimMST()
+    {
+        var stopwatch = new Stopwatch();
+        stopwatch.Start();
+
+        if (!IsWeighted)
+        {
+            Console.WriteLine("Erro: Prim requer grafo ponderado.");
+            return [];
+        }
+        if (IsDirected)
+        {
+            Console.WriteLine("Erro: Prim requer grafo não direcionado.");
+            return [];
+        }
+
+        var nodes = GraphType == GraphType.AdjacentList
+            ? AdjacentList.Select(n => n.IndexNode).ToList()
+            : AdjacentMatrix.Select(n => n.OriginNode).ToList();
+
+        if (nodes.Count == 0)
+        {
+            Console.WriteLine("Grafo vazio.");
+            return [];
+        }
+
+        var mstEdges = new List<Edge>();
+        var visited = new HashSet<string>();
+
+        // Min heap (SortedSet) para arestas; precisa desalojar duplicadas pelo peso+labels
+        var comparer = Comparer<(float Weight, Edge Edge)>.Create((a, b) =>
+        {
+            int cmp = a.Weight.CompareTo(b.Weight);
+            if (cmp != 0) return cmp;
+            // desempate consistente
+            cmp = string.Compare(a.Edge.From.Label, b.Edge.From.Label, StringComparison.Ordinal);
+            if (cmp != 0) return cmp;
+            return string.Compare(a.Edge.To.Label, b.Edge.To.Label, StringComparison.Ordinal);
+        });
+        var priorityQueue = new SortedSet<(float Weight, Edge Edge)>(comparer);
+
+        // Começa pelo primeiro nó
+        var start = nodes[0];
+        visited.Add(start.Label);
+        foreach (var e in start.Edges)
+        {
+            if (e.To.Label != start.Label) // redundante, mas seguro
+                priorityQueue.Add((e.Weight, e));
+        }
+
+        while (priorityQueue.Count > 0 && visited.Count < nodes.Count)
+        {
+            var min = priorityQueue.Min;
+            priorityQueue.Remove(min);
+            var edge = min.Edge;
+
+            if (visited.Contains(edge.To.Label) && visited.Contains(edge.From.Label))
+                continue; // aresta interna ao conjunto já visitado
+
+            // Determina novo nó
+            var newNode = !visited.Contains(edge.To.Label) ? edge.To : edge.From;
+            mstEdges.Add(edge); // adiciona a aresta escolhida
+            visited.Add(newNode.Label);
+
+            // Insere novas arestas que cruzam o corte
+            foreach (var nextEdge in newNode.Edges)
+            {
+                var targetLabel = nextEdge.To.Label;
+                if (!visited.Contains(targetLabel))
+                    priorityQueue.Add((nextEdge.Weight, nextEdge));
+            }
+        }
+
+        stopwatch.Stop();
+
+        float totalWeight = mstEdges.Sum(e => e.Weight);
+        Console.WriteLine("\n=== Resultado Prim MST ===");
+        foreach (var e in mstEdges)
+            Console.WriteLine($"{e.From.Label} -- {e.To.Label} (peso {e.Weight})");
+        Console.WriteLine($"Total de arestas na MST: {mstEdges.Count}");
+        Console.WriteLine($"Soma dos pesos: {totalWeight}");
+        Console.WriteLine($"Tempo de execução: {stopwatch.ElapsedMilliseconds} ms\n");
+
+        if (mstEdges.Count != nodes.Count - 1)
+            Console.WriteLine("Aviso: Grafo possivelmente desconecto, MST incompleta.");
+
+        return mstEdges;
+    }
+
+    // Kruskal
+    public List<Edge> KruskalMST()
+    {
+        var stopwatch = new Stopwatch();
+        stopwatch.Start();
+
+        if (!IsWeighted)
+        {
+            Console.WriteLine("Erro: Kruskal requer grafo ponderado.");
+            return [];
+        }
+        if (IsDirected)
+        {
+            Console.WriteLine("Erro: Kruskal requer grafo não direcionado.");
+            return [];
+        }
+
+        var nodes = GraphType == GraphType.AdjacentList
+            ? AdjacentList.Select(n => n.IndexNode).ToList()
+            : AdjacentMatrix.Select(n => n.OriginNode).ToList();
+
+        var edges = nodes
+            .SelectMany(n => n.Edges)
+            .Where(e => string.Compare(e.From.Label, e.To.Label, StringComparison.Ordinal) < 0) // evita duplicar (undirected)
+            .OrderBy(e => e.Weight)
+            .ToList();
+
+        var ds = new DisjointSet(nodes.Select(n => n.Label));
+        var mstEdges = new List<Edge>();
+
+        foreach (var edge in edges)
+        {
+            if (mstEdges.Count == nodes.Count - 1)
+                break;
+
+            var rootFrom = ds.Find(edge.From.Label);
+            var rootTo = ds.Find(edge.To.Label);
+            if (rootFrom == rootTo)
+                continue; // criaria ciclo
+
+            mstEdges.Add(edge);
+            ds.Union(rootFrom, rootTo);
+        }
+
+        stopwatch.Stop();
+
+        float totalWeight = mstEdges.Sum(e => e.Weight);
+        Console.WriteLine("\n=== Resultado Kruskal MST ===");
+        foreach (var e in mstEdges)
+            Console.WriteLine($"{e.From.Label} -- {e.To.Label} (peso {e.Weight})");
+        Console.WriteLine($"Total de arestas na MST: {mstEdges.Count}");
+        Console.WriteLine($"Soma dos pesos: {totalWeight}");
+        Console.WriteLine($"Tempo de execução: {stopwatch.ElapsedMilliseconds} ms\n");
+
+        if (mstEdges.Count != nodes.Count - 1)
+            Console.WriteLine("Aviso: Grafo possivelmente desconecto, MST incompleta.");
+
+        return mstEdges;
+    }
+
+    // Estrutura de Conjunto Disjunto (Union-Find) para Kruskal
+    private sealed class DisjointSet
+    {
+        private readonly Dictionary<string, string> _parent = new();
+        private readonly Dictionary<string, int> _rank = new();
+
+        public DisjointSet(IEnumerable<string> elements)
+        {
+            foreach (var e in elements)
+            {
+                _parent[e] = e;
+                _rank[e] = 0;
+            }
+        }
+
+        public string Find(string x)
+        {
+            if (_parent[x] != x)
+                _parent[x] = Find(_parent[x]); // compressão de caminho
+            return _parent[x];
+        }
+
+        public void Union(string a, string b)
+        {
+            var rootA = Find(a);
+            var rootB = Find(b);
+            if (rootA == rootB) return;
+
+            var rankA = _rank[rootA];
+            var rankB = _rank[rootB];
+            if (rankA < rankB)
+                _parent[rootA] = rootB;
+            else if (rankA > rankB)
+                _parent[rootB] = rootA;
+            else
+            {
+                _parent[rootB] = rootA;
+                _rank[rootA]++;
+            }
+        }
+    }
 }
